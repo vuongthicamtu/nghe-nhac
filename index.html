@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#b3122e">
+<title>Nghe nhạc</title>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff8f0,#1a0b0d);--ink:light-dark(#2a1215,#fbeee6);--soft:light-dark(#7a5a5c,#c9aeb0);--card:light-dark(#fff,#2a1417);--line:light-dark(#f0dcd2,#3d2226);--red:#b3122e;--gold:#f4b400;--deep:#7a0c20}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Be Vietnam Pro",system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit}
+button{min-height:44px;border-radius:999px;border:0;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 18px;font-weight:600}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.wrap{max-width:760px;margin:0 auto}
+header{background:var(--red);color:#fff;padding:calc(16px + env(safe-area-inset-top)) 16px 0}
+h1{font-size:clamp(28px,7vw,40px);line-height:1.05;margin:0 0 12px;font-weight:800}
+nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+nav button{border-radius:14px 14px 0 0;background:rgba(255,255,255,.14);color:#fff;padding:8px 6px;min-height:56px;line-height:1.2;font-size:15px}
+nav button[aria-selected=true]{background:var(--bg);color:var(--red)}
+.stage{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 16px 10px;border-bottom:1px solid var(--line)}
+.vid{position:relative;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:#000}
+.vid.small{aspect-ratio:auto;height:0}
+.vid iframe,#yt{position:absolute;inset:0;width:100%;height:100%}
+.np{display:flex;align-items:center;gap:10px;margin-top:10px}
+.np .t{font-weight:700;line-height:1.25;flex:1}
+.ctl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:8px}
+.ctl button{padding:0 8px;background:var(--card);color:var(--ink);border:1px solid var(--line);font-size:20px}
+.ctl .main{background:var(--red);color:#fff;border-color:var(--red)}
+main{padding:14px 16px 40px}
+.hero{background:var(--deep);color:#fff;border-radius:20px;padding:16px;display:grid;gap:10px}
+.hero h2{margin:0;font-size:22px;line-height:1.15}.hero p{margin:0;opacity:.85;font-size:15px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.gold{background:var(--gold);color:#2a1215}
+.plain{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:16px 0 6px;background:var(--line);padding:4px;border-radius:999px}
+.seg button{background:transparent;color:var(--ink);padding:0 8px}
+.seg button[aria-pressed=true]{background:var(--card);color:var(--red)}
+ol{list-style:none;margin:0;padding:0}
+li{display:grid;grid-template-columns:28px minmax(0,1fr) 44px;align-items:center;gap:6px;border-bottom:1px solid var(--line)}
+li .pick{all:unset;cursor:pointer;padding:10px 0;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+li.now .pick{color:var(--red)}
+.n{text-align:center;color:var(--soft);font-size:14px}
+.star{width:44px;height:44px;padding:0;background:transparent;color:var(--soft);font-size:22px}
+.star[aria-pressed=true]{color:var(--gold)}
+.muted{color:var(--soft);font-size:14px}
+details{margin-top:22px}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+input[type=url]{width:100%;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 12px;font-size:16px}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>Nghe nhạc</h1><nav id="tabs" role="tablist"></nav></div></header>
+<div class="stage"><div class="wrap">
+  <div class="vid" id="vidbox"><div id="yt"></div></div>
+  <div class="np"><div class="t" id="nowT">Đang chuẩn bị trình phát…</div><button class="plain" id="hide" style="padding:0 12px;font-size:14px">Ẩn video</button></div>
+  <div class="ctl">
+    <button id="prev" aria-label="Bài trước">⏮</button>
+    <button class="main" id="pp" aria-label="Phát hoặc tạm dừng">▶</button>
+    <button id="next" aria-label="Bài tiếp">⏭</button>
+    <button id="shuf" aria-label="Trộn ngẫu nhiên">🔀</button>
+  </div>
+</div></div>
+<main class="wrap" id="main"></main>
+<div style="position:absolute;left:-9999px;top:0;width:200px;height:120px"><div id="loader"></div></div>
+<script>
+{
+const TABS=[
+ {id:'bolero',name:'Bolero & dân ca',title:'Bolero và dân ca Việt Nam',sub:'Trữ tình, bolero và dân ca ba miền.',lists:['PLwatvzbZlxQ2GmwK74-4ZGvMmp2Pz_1jZ','PLh3HLf5zlNqhoq3N6NWB2cWlW6fzcm74W','PLDTZY7BM7iRuKHBn3zsLP2pxd5rSlmiBH','PL0RZDZYrng4Azqi7QJi3BA6p_4ncINkHU','PL9eCxYhvz0go2whQB4BlASRe38bwbEmmn']},
+ {id:'xuan',name:'Nhạc xuân',title:'Nhạc xuân vui tươi',sub:'Rộn ràng đón Tết, sum vầy cả nhà.',lists:['PLANVZHOqIcDbVw9naFKcPCx-hv55xjBLS','PL0RZDZYrng4AcuPV0A2Znue_ETrNdD9Pe','PLOfPEWa7RMv9hVAlwyiSYpGRflilhPWFL','PL6zA7l9YTCiwyWOqoEHSn0yxjtDzcISia']},
+ {id:'english',name:'Tiếng Anh bất hủ',title:'Nhạc tiếng Anh hay mọi thời đại',sub:'25 Minutes, As Long as You Love Me, Sad Movies và nhiều bản tình ca khác.',lists:['PLF4kzb_mQlaeTKcJxQdGgJSCjkbua-SWF','PL9SDDwvA_CrimqbAoQg3iNna9wdMpSs4M','PLcxdo4Ch1f6fOd7jFOJVThB-Y-92-SBT4','PLg950WIvNpIV6YoewPcE_SIO96ytF_n-D']}
+];
+const MAX=100;
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+let tab=load('nn-tab','bolero');if(!TABS.some(t=>t.id===tab))tab='bolero';
+let stars=load('nn-stars2',{}),mode=load('nn-mode2',{}),extra=load('nn-extra',{}),titles=load('nn-titles',{});
+let songs={},loading={},queue=[],qTab=null,player=null,loader=null,ready=false,playing=false;
+const T=()=>TABS.find(t=>t.id===tab);
+const title=id=>titles[id]||'Đang tải tên bài…';
+
+/* ---------- lấy danh sách bài từ các playlist ---------- */
+function cueAndRead(list){return new Promise(res=>{let done=false;const fin=v=>{if(!done){done=true;res(v)}};
+  loader._cb=s=>{if(s===5||s===-1){const p=loader.getPlaylist();if(p&&p.length)fin(p)}};
+  try{loader.cuePlaylist({listType:'playlist',list})}catch{fin([])}
+  setTimeout(()=>fin(loader.getPlaylist?.()||[]),9000)})}
+let chain=Promise.resolve();
+function getSongs(t){
+  if(songs[t.id])return Promise.resolve(songs[t.id]);
+  const c=load('nn-ids-'+t.id,null);
+  if(c&&Date.now()-c.at<3*864e5&&c.ids.length){songs[t.id]=c.ids;fetchTitles(c.ids);return Promise.resolve(c.ids)}
+  if(loading[t.id])return loading[t.id];
+  loading[t.id]=chain=chain.then(async()=>{
+    let ids=[];
+    for(const l of [...(extra[t.id]||[]),...t.lists]){const p=await cueAndRead(l);for(const v of p)if(!ids.includes(v))ids.push(v);if(ids.length>=MAX*1.3)break}
+    for(const v of (stars[t.id]||[]))if(!ids.includes(v))ids.push(v);
+    ids=ids.slice(0,Math.max(MAX,(stars[t.id]||[]).length));
+    if(ids.length)save('nn-ids-'+t.id,{at:Date.now(),ids});
+    songs[t.id]=ids;delete loading[t.id];fetchTitles(ids);return ids});
+  return loading[t.id];
+}
+let tq=[],busy=0;
+function fetchTitles(ids){for(const id of ids)if(!titles[id]&&!tq.includes(id))tq.push(id);pump()}
+function pump(){while(busy<5&&tq.length){const id=tq.shift();busy++;
+  fetch('https://noembed.com/embed?url='+encodeURIComponent('https://www.youtube.com/watch?v='+id)).then(r=>r.json()).then(j=>{titles[id]=j.title||'Bài không xem được';}).catch(()=>{}).finally(()=>{busy--;const el=document.querySelector(`[data-id="${id}"] .pick`);if(el)el.textContent=title(id);clearTimeout(pump.s);pump.s=setTimeout(()=>save('nn-titles',titles),800);pump()})}}
+
+/* ---------- giao diện ---------- */
+function drawTabs(){$('tabs').innerHTML=TABS.map(t=>`<button role="tab" data-t="${t.id}" aria-selected="${t.id===tab}">${esc(t.name)}</button>`).join('')}
+function drawMain(){
+  const t=T(),m=mode[t.id]||'all',st=stars[t.id]||[],all=songs[t.id];
+  const list=m==='mine'?st:(all||[]);
+  const cur=player&&ready&&qTab===t.id?queue[player.getPlaylistIndex?.()]:null;
+  $('main').innerHTML=`
+  <section class="hero"><h2>${esc(t.title)}</h2><p>${esc(t.sub)}</p>
+   <div class="row"><button class="gold" id="rand">🔀 Phát ngẫu nhiên cả thẻ</button><button class="plain" id="order" style="background:rgba(255,255,255,.15);color:#fff;border:0">▶ Phát từ đầu</button></div></section>
+  <div class="seg"><button data-m="all" aria-pressed="${m==='all'}">Tất cả${all?` (${all.length})`:''}</button><button data-m="mine" aria-pressed="${m==='mine'}">Danh sách của tôi (${st.length})</button></div>
+  ${m==='mine'&&st.length?`<div class="row" style="margin:8px 0"><button class="plain" id="mineOrder">▶ Phát danh sách của tôi</button><button class="plain" id="mineRand">🔀 Trộn danh sách của tôi</button></div>`:''}
+  ${!all&&m==='all'?`<p class="muted">Đang tải danh sách bài… (lần đầu mất khoảng 10 đến 30 giây)</p>`:
+    list.length?`<ol>${list.map((id,i)=>`<li data-id="${id}" class="${id===cur?'now':''}"><span class="n">${id===cur?'♪':i+1}</span><button class="pick" data-p="${id}">${esc(title(id))}</button><button class="star" data-s="${id}" aria-pressed="${st.includes(id)}" aria-label="Danh sách của tôi">${st.includes(id)?'★':'☆'}</button></li>`).join('')}</ol>`
+    :`<p class="muted">Chưa có bài nào. Ở mục “Tất cả”, bấm ☆ cạnh bài để thêm vào danh sách của bạn.</p>`}
+  <details><summary>＋ Thêm danh sách phát YouTube của bạn vào thẻ này</summary>
+   <p class="muted">Dán link một danh sách phát YouTube (có “list=”). Các bài trong đó sẽ được thêm vào thẻ.</p>
+   <div class="row"><input type="url" id="plink" placeholder="https://www.youtube.com/playlist?list=..."><button class="plain" id="padd">Thêm</button></div>
+   ${(extra[t.id]||[]).length?`<p class="muted">Đã thêm ${extra[t.id].length} danh sách. <button class="plain" id="pclear" style="min-height:36px">Xoá các danh sách đã thêm</button></p>`:''}
+  </details>
+  <p class="muted" style="margin-top:18px">Mẹo: giữ màn hình sáng khi nghe. Một số bài có thể bị chủ video chặn phát nhúng, app sẽ tự bỏ qua.</p>`;
+  if(!all)getSongs(t).then(()=>{if(T()===t)drawMain()});
+}
+function playList(ids,i=0){if(!ready||!ids.length)return;queue=ids.slice(0,200);qTab=tab;
+  $('vidbox').hidden=false;player.loadPlaylist(queue,i);setTimeout(drawMain,600)}
+async function playTab(rand){const t=T();const ids=await getSongs(t);playList(rand?shuffle(ids):ids)}
+
+$('tabs').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;tab=b.dataset.t;save('nn-tab',tab);drawTabs();drawMain()};
+$('main').onclick=e=>{const b=e.target.closest('button');if(!b)return;const t=T(),st=stars[t.id]||[];
+  if(b.id==='rand')playTab(true);
+  else if(b.id==='order')playTab(false);
+  else if(b.id==='mineOrder')playList(st);
+  else if(b.id==='mineRand')playList(shuffle(st));
+  else if(b.dataset.m){mode[t.id]=b.dataset.m;save('nn-mode2',mode);drawMain()}
+  else if(b.dataset.s){const id=b.dataset.s;stars[t.id]=st.includes(id)?st.filter(x=>x!==id):[...st,id];save('nn-stars2',stars);drawMain()}
+  else if(b.dataset.p){const list=(mode[t.id]==='mine'?st:songs[t.id]);playList(list,list.indexOf(b.dataset.p))}
+  else if(b.id==='padd'){const v=$('plink').value,m=v.match(/[?&]list=([\w-]+)/);if(!m){$('plink').value='';$('plink').placeholder='Link chưa đúng, cần có list=...';return}
+    extra[t.id]=[...new Set([m[1],...(extra[t.id]||[])])];save('nn-extra',extra);delete songs[t.id];try{localStorage.removeItem('nn-ids-'+t.id)}catch{};drawMain()}
+  else if(b.id==='pclear'){extra[t.id]=[];save('nn-extra',extra);delete songs[t.id];try{localStorage.removeItem('nn-ids-'+t.id)}catch{};drawMain()}
+};
+$('prev').onclick=()=>ready&&player.previousVideo();
+$('next').onclick=()=>ready&&player.nextVideo();
+$('pp').onclick=()=>{if(!ready)return;if(!queue.length)return playTab(true);playing?player.pauseVideo():player.playVideo()};
+$('shuf').onclick=()=>{const t=T();if(qTab===t.id&&queue.length)playList(shuffle(queue));else playTab(true)};
+$('hide').onclick=()=>{const v=$('vidbox');v.classList.toggle('small');$('hide').textContent=v.classList.contains('small')?'Hiện video':'Ẩn video'};
+
+/* ---------- YouTube ---------- */
+window.onYouTubeIframeAPIReady=()=>{
+  const vars={playsinline:1,rel:0,origin:location.origin};
+  player=new YT.Player('yt',{playerVars:vars,events:{
+    onReady:()=>{ready=true;$('nowT').textContent='Bấm “Phát ngẫu nhiên” để bắt đầu nghe'},
+    onStateChange:e=>{playing=e.data===1;$('pp').textContent=playing?'⏸':'▶';
+      if(e.data===1||e.data===-1){const d=player.getVideoData?.();if(d&&d.title){$('nowT').textContent='♪ '+d.title;if(d.video_id&&!titles[d.video_id]){titles[d.video_id]=d.title}}drawMainSoft()}},
+    onError:()=>setTimeout(()=>player.nextVideo(),800)}});
+  loader=new YT.Player('loader',{width:200,height:120,playerVars:{origin:location.origin},events:{onReady:()=>{loader._ok=true;drawMain()},onStateChange:e=>loader._cb&&loader._cb(e.data)}});
+};
+function drawMainSoft(){const t=T();if(qTab!==t.id)return;const cur=queue[player.getPlaylistIndex()];document.querySelectorAll('#main li').forEach((li,i)=>{const on=li.dataset.id===cur;li.classList.toggle('now',on);li.querySelector('.n').textContent=on?'♪':i+1})}
+const _gs=getSongs;
+getSongs=t=>loader&&loader._ok?_gs(t):new Promise(r=>{const w=setInterval(()=>{if(loader&&loader._ok){clearInterval(w);_gs(t).then(r)}},300)});
+const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';document.head.appendChild(s);
+drawTabs();drawMain();
+}
+</script>
+</body>
+</html>
